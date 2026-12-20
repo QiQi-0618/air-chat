@@ -29,7 +29,7 @@ function newConv(){
 }
 
 function el(tag, cls){ const e = document.createElement(tag); if (cls) e.className = cls; return e; }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]; }); }
 
 function bubble(m){
   const wrap = el('div', 'msg ' + (m.role === 'user' ? 'me' : 'you'));
@@ -51,7 +51,7 @@ function render(){
 
   const top = el('div', 'top');
   const brand = el('div', 'brand');
-  brand.innerHTML = '<span class="dot"></span><div><small>Air</small><h1>' + (c ? esc(c.title) : 'Air') + '</h1></div>';
+  brand.innerHTML = '<span class=\"dot\"></span><div><small>Air</small><h1>' + (c ? esc(c.title) : 'Air') + '</h1></div>';
   const actions = el('div', 'row');
 
   const btnList = el('button', 'btn btn-outline');
@@ -98,7 +98,7 @@ async function sendMsg(c, ta, btn){
   const text = ta.value.trim();
   if (!text) return;
   const s = state.settings;
-  if (!s.base || !s.model){ openSettings(); return; }
+  if (!s.model){ openSettings(); return; }
 
   c.msgs.push({ role: 'user', content: text, at: Date.now() });
   if (c.msgs.length === 1) c.title = text.slice(0, 16);
@@ -114,7 +114,7 @@ async function sendMsg(c, ta, btn){
   if (btn2) btn2.disabled = true;
 
   try {
-    const res = await fetch(s.base.replace(/\/$/, '') + '/chat/completions', {
+    const res = await fetch('/api/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -176,13 +176,13 @@ function openList(){
   const p = el('div', 'panel');
   let html = '<h3>对话</h3><p>点一条继续聊。</p>';
   if (!state.convs.length){
-    html += '<p class="muted">还没有对话。</p>';
+    html += '<p class=\"muted\">还没有对话。</p>';
   } else {
-    html += '<div class="list">';
-    state.convs.forEach(function(c){ html += '<button class="list-item" data-id="' + esc(c.id) + '">' + esc(c.title) + '</button>'; });
+    html += '<div class=\"list\">';
+    state.convs.forEach(function(c){ html += '<button class=\"list-item\" data-id=\"' + esc(c.id) + '\">' + esc(c.title) + '</button>'; });
     html += '</div>';
   }
-  html += '<div class="row"><button class="btn btn-outline" id="c-new">新对话</button><button class="btn btn-primary" id="c-close">关闭</button></div>';
+  html += '<div class=\"row\"><button class=\"btn btn-outline\" id=\"c-new\">新对话</button><button class=\"btn btn-primary\" id=\"c-close\">关闭</button></div>';
   p.innerHTML = html;
   ov.appendChild(p);
   document.body.appendChild(ov);
@@ -197,19 +197,18 @@ function openList(){
 function openSettings(){
   const ov = el('div', 'overlay open');
   const p = el('div', 'panel');
-  p.innerHTML = '<h3>设置</h3><p>填 OpenAI 兼容的接口，存在本机，不上传。</p>' +
-    '<div class="fld"><label>接口地址 base URL</label><input id="s-base" placeholder="https://api.deepseek.com/v1" value="' + esc(state.settings.base) + '"></div>' +
-    '<div class="fld"><label>API Key</label><input id="s-key" type="password" placeholder="sk-..." value="' + esc(state.settings.key) + '"></div>' +
-    '<div class="fld"><label>模型</label><input id="s-model" placeholder="deepseek-chat" value="' + esc(state.settings.model) + '"></div>' +
-    '<div class="row"><button class="btn btn-outline" id="s-cancel">取消</button><button class="btn btn-primary" id="s-ok">保存</button></div>';
+  p.innerHTML = '<h3>设置</h3><p>接口走本地 Vite 代理 → api.deepseek.com。Key 存在本机，不上传。</p>' +
+    '<div class=\"fld\"><label>API Key</label><input id=\"s-key\" type=\"password\" placeholder=\"sk-...\" value=\"' + esc(state.settings.key) + '\"></div>' +
+    '<div class=\"fld\"><label>模型</label><input id=\"s-model\" placeholder=\"deepseek-chat\" value=\"' + esc(state.settings.model) + '\"></div>' +
+    '<div class=\"row\"><button class=\"btn btn-outline\" id=\"s-cancel\">取消</button><button class=\"btn btn-primary\" id=\"s-ok\">保存</button></div>';
   ov.appendChild(p);
   document.body.appendChild(ov);
   const close = function(){ ov.remove(); };
   p.querySelector('#s-cancel').onclick = close;
   p.querySelector('#s-ok').onclick = function(){
-    state.settings.base = p.querySelector('#s-base').value.trim();
     state.settings.key = p.querySelector('#s-key').value.trim();
     state.settings.model = p.querySelector('#s-model').value.trim();
+    state.settings.base = 'proxy';
     save(); close(); render();
   };
 }
