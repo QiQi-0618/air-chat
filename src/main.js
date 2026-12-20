@@ -2,7 +2,7 @@ const KEY = 'air-chat-v1';
 let state = load() || fresh();
 
 function fresh(){
-  return { convs: [], current: null, settings: { base: '', key: '', model: '' } };
+  return { convs: [], current: null, settings: { key: '', model: 'deepseek-chat' } };
 }
 
 function load(){
@@ -11,27 +11,29 @@ function load(){
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.convs)) return null;
-    if (!s.settings) s.settings = { base: '', key: '', model: '' };
+    if (!s.settings) s.settings = { key: '', model: 'deepseek-chat' };
+    if (!s.settings.model) s.settings.model = 'deepseek-chat';
     if (!s.convs.some(c => c.id === s.current)) s.current = s.convs[0] ? s.convs[0].id : null;
     return s;
   } catch (e) { return null; }
 }
 
-function save(){
+function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
 }
 
-function newConv(){
+function newConv() {
   const c = { id: Date.now().toString(36), title: '新对话', msgs: [] };
   state.convs.unshift(c);
   state.current = c.id;
-  save(); render();
+  save();
+  render();
 }
 
-function el(tag, cls){ const e = document.createElement(tag); if (cls) e.className = cls; return e; }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]; }); }
+function el(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
-function bubble(m){
+function bubble(m) {
   const wrap = el('div', 'msg ' + (m.role === 'user' ? 'me' : 'you'));
   const meta = el('div', 'meta');
   const time = new Date(m.at || Date.now()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
@@ -42,7 +44,7 @@ function bubble(m){
   return wrap;
 }
 
-function render(){
+function render() {
   const app = document.getElementById('app');
   if (!app) return;
   app.innerHTML = '';
@@ -51,7 +53,7 @@ function render(){
 
   const top = el('div', 'top');
   const brand = el('div', 'brand');
-  brand.innerHTML = '<span class=\"dot\"></span><div><small>Air</small><h1>' + (c ? esc(c.title) : 'Air') + '</h1></div>';
+  brand.innerHTML = '<span class="dot"></span><div><small>Air</small><h1>' + (c ? esc(c.title) : 'Air') + '</h1></div>';
   const actions = el('div', 'row');
 
   const btnList = el('button', 'btn btn-outline');
@@ -66,7 +68,7 @@ function render(){
   top.append(brand, actions);
   app.appendChild(top);
 
-  if (!c){
+  if (!c) {
     const empty = el('div', 'empty');
     empty.textContent = '还没有对话，点右上角「对话」里新建一个。';
     app.appendChild(empty);
@@ -86,7 +88,7 @@ function render(){
   send.textContent = '发送';
   send.onclick = function(){ sendMsg(c, ta, send); };
   ta.onkeydown = function(e){
-    if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(c, ta, send); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(c, ta, send); }
   };
   compose.append(ta, send);
   app.appendChild(compose);
@@ -94,11 +96,11 @@ function render(){
   msgs.scrollTop = msgs.scrollHeight;
 }
 
-async function sendMsg(c, ta, btn){
+async function sendMsg(c, ta) {
   const text = ta.value.trim();
   if (!text) return;
   const s = state.settings;
-  if (!s.model){ openSettings(); return; }
+  if (!s.key || !s.model) { openSettings(); return; }
 
   c.msgs.push({ role: 'user', content: text, at: Date.now() });
   if (c.msgs.length === 1) c.title = text.slice(0, 16);
@@ -116,10 +118,7 @@ async function sendMsg(c, ta, btn){
   try {
     const res = await fetch('/api/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + s.key
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s.key },
       body: JSON.stringify({
         model: s.model,
         messages: c.msgs.slice(0, -1).map(function(m){ return { role: m.role, content: m.content }; }),
@@ -127,7 +126,7 @@ async function sendMsg(c, ta, btn){
       })
     });
 
-    if (!res.ok){
+    if (!res.ok) {
       let detail = '';
       try { detail = (await res.text()).slice(0, 300); } catch (e) {}
       throw new Error(res.status + ' ' + detail);
@@ -137,13 +136,13 @@ async function sendMsg(c, ta, btn){
     const dec = new TextDecoder();
     let buf = '';
 
-    while (true){
+    while (true) {
       const r = await reader.read();
       if (r.done) break;
       buf += dec.decode(r.value, { stream: true });
       const lines = buf.split('\n');
       buf = lines.pop();
-      for (const raw of lines){
+      for (const raw of lines) {
         const line = raw.trim();
         if (!line.startsWith('data:')) continue;
         const data = line.slice(5).trim();
@@ -151,7 +150,7 @@ async function sendMsg(c, ta, btn){
         try {
           const j = JSON.parse(data);
           const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-          if (delta){
+          if (delta) {
             reply.content += delta;
             const nodes = document.querySelectorAll('.msgs .bub');
             const last = nodes[nodes.length - 1];
@@ -164,25 +163,25 @@ async function sendMsg(c, ta, btn){
     if (!reply.content) reply.content = '（没有收到内容）';
     save();
     render();
-  } catch (e){
+  } catch (e) {
     reply.content = '（请求失败：' + (e && e.message ? e.message : e) + '）';
     save();
     render();
   }
 }
 
-function openList(){
+function openList() {
   const ov = el('div', 'overlay open');
   const p = el('div', 'panel');
   let html = '<h3>对话</h3><p>点一条继续聊。</p>';
-  if (!state.convs.length){
-    html += '<p class=\"muted\">还没有对话。</p>';
+  if (!state.convs.length) {
+    html += '<p class="muted">还没有对话。</p>';
   } else {
-    html += '<div class=\"list\">';
-    state.convs.forEach(function(c){ html += '<button class=\"list-item\" data-id=\"' + esc(c.id) + '\">' + esc(c.title) + '</button>'; });
+    html += '<div class="list">';
+    state.convs.forEach(function(c){ html += '<button class="list-item" data-id="' + esc(c.id) + '">' + esc(c.title) + '</button>'; });
     html += '</div>';
   }
-  html += '<div class=\"row\"><button class=\"btn btn-outline\" id=\"c-new\">新对话</button><button class=\"btn btn-primary\" id=\"c-close\">关闭</button></div>';
+  html += '<div class="row"><button class="btn btn-outline" id="c-new">新对话</button><button class="btn btn-primary" id="c-close">关闭</button></div>';
   p.innerHTML = html;
   ov.appendChild(p);
   document.body.appendChild(ov);
@@ -194,21 +193,20 @@ function openList(){
   });
 }
 
-function openSettings(){
+function openSettings() {
   const ov = el('div', 'overlay open');
   const p = el('div', 'panel');
   p.innerHTML = '<h3>设置</h3><p>接口走本地 Vite 代理 → api.deepseek.com。Key 存在本机，不上传。</p>' +
-    '<div class=\"fld\"><label>API Key</label><input id=\"s-key\" type=\"password\" placeholder=\"sk-...\" value=\"' + esc(state.settings.key) + '\"></div>' +
-    '<div class=\"fld\"><label>模型</label><input id=\"s-model\" placeholder=\"deepseek-chat\" value=\"' + esc(state.settings.model) + '\"></div>' +
-    '<div class=\"row\"><button class=\"btn btn-outline\" id=\"s-cancel\">取消</button><button class=\"btn btn-primary\" id=\"s-ok\">保存</button></div>';
+    '<div class="fld"><label>API Key</label><input id="s-key" type="password" placeholder="sk-..." value="' + esc(state.settings.key) + '"></div>' +
+    '<div class="fld"><label>模型</label><input id="s-model" placeholder="deepseek-chat" value="' + esc(state.settings.model) + '"></div>' +
+    '<div class="row"><button class="btn btn-outline" id="s-cancel">取消</button><button class="btn btn-primary" id="s-ok">保存</button></div>';
   ov.appendChild(p);
   document.body.appendChild(ov);
   const close = function(){ ov.remove(); };
   p.querySelector('#s-cancel').onclick = close;
   p.querySelector('#s-ok').onclick = function(){
     state.settings.key = p.querySelector('#s-key').value.trim();
-    state.settings.model = p.querySelector('#s-model').value.trim();
-    state.settings.base = 'proxy';
+    state.settings.model = p.querySelector('#s-model').value.trim() || 'deepseek-chat';
     save(); close(); render();
   };
 }
